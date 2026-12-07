@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Public portfolio copy: application source, synthetic tests and build scripts only. No tenant, app registration, employer, people, calendar data, logs or release evidence.",
+  "directories": [
+    "src/",
+    "tests/",
+    "build/",
+    "tools/"
+  ],
+  "files": [
+    ".gitattributes",
+    ".gitignore",
+    ".github/workflows/validate.yml",
+    "Directory.Build.props",
+    "Directory.Packages.props",
+    "NOTICE.md",
+    "README.md",
+    "TaskPlanner.sln",
+    "design/themes.json",
+    "docs/DESIGN.md",
+    "global.json",
+    "repository-policy.json",
+    "scripts/check-repository.py"
+  ],
+  "allowedGuids": [
+    "00000000-0000-0000-0000-000000000000",
+    "00021401-0000-0000-c000-000000000046",
+    "000214f9-0000-0000-c000-000000000046",
+    "04eca3a6-0ce8-4421-b26f-f35eb352f42f",
+    "0ab3bf05-4346-4aa6-1389-037be0695223",
+    "11111111-2222-3333-4444-555555555555",
+    "2150e333-8fdc-42a3-9474-1a3956d46de8",
+    "22222222-2222-2222-2222-222222222222",
+    "4f17576d-8c4f-42ce-b3f8-a7c8c51241c2",
+    "66666666-7777-8888-9999-000000000000",
+    "6f3c2a9e-4b71-4d0e-9a35-1c8e7b52d4a0",
+    "827e0cd3-b72d-47b6-a68d-7590b98eb39b",
+    "8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a",
+    "99999999-9999-9999-9999-999999999999",
+    "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "d967dd15-ae49-4a09-923a-ab9baef9723b",
+    "f2212571-f7ec-4c3c-bd0d-00c5959b310c",
+    "fae04ec0-301f-11d3-bf4b-00c04f79efbc"
+  ],
+  "allowedGuidNotes": "Zero and pattern GUIDs are test fakes; 6f3c2a9e-... is the app's own ownership-tag namespace; 00021401/000214f9 are Windows ShellLink COM IDs; 8e0f7a12-... is the Windows 10/11 supportedOS ID; the rest are Visual Studio project and project-type IDs in TaskPlanner.sln.",
+  "allowedEmailDomains": [
+    "example.org",
+    "contoso.onmicrosoft.com",
+    "domain.tld",
+    "graph.microsoft.com"
+  ]
+}

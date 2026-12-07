@@ -1,0 +1,26 @@
+name: Validate
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Boundary check and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the repository boundary before restoring anything
+        run: python3 scripts/check-repository.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Run the tests (simulated Graph, no sign-in)
+        run: dotnet test tests/TaskPlanner.Core.Tests --locked-mode -c Release
+      - name: Build the Windows app (cross-compiled)
+        run: dotnet build src/TaskPlanner.App -c Release --locked-mode
+      # No artifacts are uploaded.

@@ -1,0 +1,307 @@
+<#
+  Task Planner deployment tool @TOOL_VERSION@: makes an install package for other people's PCs from the Task Planner
+  that is installed and set up for you on this PC.
+
+  Run it by double-clicking Make-TaskPlannerDeployment.cmd, as yourself (not "Run as administrator"). It:
+    1. takes the installed Task Planner (%LOCALAPPDATA%\Programs\TaskPlanner\TaskPlanner.exe) and checks that it is a
+       published release, byte for byte (its SHA-256 must match a release hash built into this tool);
+    2. reads ONLY the Directory (tenant) ID and Application (client) ID from your settings. It never reads or copies
+       your tasks, backups, logs, sign-in, account binding or any other setting. Task Planner keeps no token file
+       (tokens stay in Windows' own account manager), and its registration has no secret;
+    3. builds the package: the installer, Install-TaskPlanner.cmd / .ps1 with the two IDs and the hash built in,
+       Uninstall-TaskPlanner.cmd / .ps1 and a README; checks the package (only those six files, only those two IDs, no address or token, and the
+       package's own -CheckOnly run);
+    4. saves in C:\temp\TaskPlannerPackage (made if missing; your Desktop if it cannot be made; -OutputFolder to
+       choose another) TaskPlanner-vX.Y.Z-deployment.zip (to hand out) and
+       TaskPlanner-deployment-check-<date>.txt (send this one back; it holds no IDs, names or addresses).
+  Nothing is uploaded and nothing on this PC is changed.
+
+  Code written by an AI model (Claude, Anthropic) under the owner's direction.
+#>
+[CmdletBinding()]
+param(
+    [string]$ToolFolder = '',
+    [string]$OutputFolder = 'C:\temp\TaskPlannerPackage'
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+
+$ToolVersion = '@TOOL_VERSION@'
+# Published releases: version = SHA-256 of TaskPlanner-vX.Y.Z.exe (docs/evidence/vX.Y.Z/*.exe.sha256).
+$KnownReleases = @{
+@KNOWN_RELEASES@
+}
+
+$Lines = New-Object System.Collections.Generic.List[string]
+$Started = Get-Date
+$script:Failed = $false
+
+function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
+
+function Clean([string]$Text) {
+    if ($null -eq $Text) { return '' }
+    $t = $Text
+    foreach ($v in @($env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $env:TEMP, $env:OneDrive)) { if ($v) { $t = $t.Replace($v, '%USERPROFILE%') } }
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ($v -and $v.Length -ge 3) { $t = [regex]::Replace($t, [regex]::Escape($v), '[redacted]', 'IgnoreCase') } }
+    return $t
+}
+
+function Mask([string]$Id) { if (-not $Id) { return '(not set)' } if ($Id.Length -le 4) { return '****' } return '****' + $Id.Substring($Id.Length - 4) }
+
+function Result([string]$Id, [string]$Name, [string]$Result, [string]$Detail) {
+    $line = ('{0,-8} {1,-4} {2}' -f $Result.ToUpperInvariant(), $Id, $Name)
+    if ($Detail) { $line += "`n              " + (Clean $Detail) }
+    $Lines.Add($line)
+    if ($Result -eq 'Failed') { $script:Failed = $true }
+    $color = switch ($Result) { 'Passed' { 'Green' } 'Failed' { 'Red' } default { 'Yellow' } }
+    Say ("  {0}: {1} - {2}" -f $Id, $Name, $Result) $color
+}
+
+function First-Folder([string[]]$Candidates) {
+    foreach ($c in $Candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($c)) {
+            try { if (Test-Path -LiteralPath $c -PathType Container) { return $c } } catch { }
+        }
+    }
+    return ''
+}
+
+$scriptPath = ''
+try { $scriptPath = $MyInvocation.MyCommand.Path } catch { }
+$ToolFolder = First-Folder @($ToolFolder, $PSScriptRoot, $(if ($scriptPath) { Split-Path -Parent $scriptPath } else { '' }), (Get-Location).Path)
+$desktop = ''
+try { $desktop = [Environment]::GetFolderPath('Desktop') } catch { }
+$outputNote = ''
+if ($OutputFolder -and -not (Test-Path -LiteralPath $OutputFolder -PathType Container)) {
+    try { New-Item -ItemType Directory -Force -Path $OutputFolder | Out-Null }
+    catch { $outputNote = "could not make $OutputFolder ($($_.Exception.Message)); saved on the Desktop instead" }
+}
+$OutputFolder = First-Folder @($OutputFolder, $desktop, $(if ($env:OneDrive) { Join-Path $env:OneDrive 'Desktop' } else { '' }), $(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'Desktop' } else { '' }), $ToolFolder)
+$tempRoot = First-Folder @($env:TEMP, $env:TMP, [IO.Path]::GetTempPath(), $ToolFolder)
+$localAppData = First-Folder @($env:LOCALAPPDATA, [Environment]::GetFolderPath('LocalApplicationData'))
+$Stamp = $Started.ToString('yyyyMMdd-HHmmss')
+$Work = Join-Path $tempRoot "TaskPlanner-deploy-$Stamp"
+$ReportPath = Join-Path $OutputFolder "TaskPlanner-deployment-check-$Stamp.txt"
+
+function Finish([int]$Code) {
+    $header = @(
+        "Task Planner deployment tool $ToolVersion",
+        ('Run: {0:yyyy-MM-dd HH:mm} ({1})' -f $Started, [TimeZoneInfo]::Local.Id),
+        ('Windows: {0}; PowerShell {1}' -f [Environment]::OSVersion.Version, $PSVersionTable.PSVersion),
+        "Result: $(if ($Code -eq 0) { 'package made' } else { "no package (exit code $Code)" })",
+        '')
+    $text = Clean (($header + $Lines) -join "`r`n")
+    [IO.File]::WriteAllText($ReportPath, $text + "`r`n", (New-Object Text.UTF8Encoding $false))
+    if (Test-Path -LiteralPath $Work) { Remove-Item -Recurse -Force -LiteralPath $Work -ErrorAction SilentlyContinue }
+    Say ''
+    Say "Check report: $ReportPath" 'Cyan'
+    Say 'Send that report back. It holds no IDs, names or addresses.' 'Cyan'
+    try { Start-Process explorer.exe "/select,`"$ReportPath`"" } catch { }
+    exit $Code
+}
+
+trap {
+    Result 'X' 'Unexpected stop' 'Failed' ("line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)")
+    Finish 3
+}
+
+if (-not $ToolFolder -or -not $OutputFolder -or -not $tempRoot -or -not $localAppData) {
+    Say "A Windows folder could not be found (tool='$ToolFolder', output='$OutputFolder', temp='$tempRoot', local app data set=$([bool]$localAppData))." 'Red'
+    exit 5
+}
+
+Say "Task Planner deployment tool $ToolVersion" 'Cyan'
+Say ''
+
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Result 'D0' 'Run as yourself, not as administrator' 'Failed' 'This window runs as administrator and would look in another account''s folders. Close it and double-click Make-TaskPlannerDeployment.cmd.'
+    Finish 5
+}
+
+# ---- D1: the installed Task Planner is a published release
+$installedExe = Join-Path $localAppData 'Programs\TaskPlanner\TaskPlanner.exe'
+if (-not (Test-Path -LiteralPath $installedExe)) {
+    Result 'D1' 'Installed Task Planner found' 'Failed' 'Task Planner is not installed for this Windows user.'
+    Finish 5
+}
+$version = ''
+try { $version = ((Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -split '\+')[0] } catch { }
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installedExe).Hash.ToLowerInvariant()
+if (-not $version -or -not $KnownReleases.ContainsKey($version)) {
+    Result 'D1' 'Installed Task Planner is a published release' 'Failed' "installed version '$version' is not one this tool knows. Get the newest deployment tool."
+    Finish 5
+}
+if ($KnownReleases[$version] -ne $hash) {
+    Result 'D1' 'Installed Task Planner is a published release' 'Failed' "v$version's SHA-256 is $hash, not the release hash $($KnownReleases[$version]). The installed copy is not packaged. Reinstall v$version from its release ZIP and run this again."
+    Finish 5
+}
+Result 'D1' 'Installed Task Planner is a published release' 'Passed' "v$version, SHA-256 $hash"
+
+# ---- D2: the app registration IDs, and nothing else, from settings.json
+$settingsFile = Join-Path $localAppData 'TaskPlanner\data\settings.json'
+if (-not (Test-Path -LiteralPath $settingsFile)) {
+    Result 'D2' 'App registration IDs read' 'Failed' 'Task Planner has not been set up on this PC yet (no settings file).'
+    Finish 5
+}
+$settings = $null
+try { $settings = [IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json } catch { }
+if ($null -eq $settings) {
+    Result 'D2' 'App registration IDs read' 'Failed' 'The settings file could not be read.'
+    Finish 5
+}
+$names = @($settings.PSObject.Properties.Name)
+$secretish = @($names | Where-Object { $_ -match 'secret|password|certificate|token' })
+if ($secretish.Count -gt 0) {
+    Result 'D2' 'No secret in the settings' 'Failed' ("the settings hold field(s) named " + ($secretish -join ', ') + ". Nothing was packaged; tell Claude before going further.")
+    Finish 5
+}
+$tenantId = if ($names -contains 'tenantId') { [string]$settings.tenantId } else { '' }
+$clientId = if ($names -contains 'clientId') { [string]$settings.clientId } else { '' }
+function Valid-Guid([string]$Value, [ref]$Normalized) {
+    $g = [Guid]::Empty
+    if (-not [Guid]::TryParse($Value, [ref]$g) -or $g -eq [Guid]::Empty) { return $false }
+    $Normalized.Value = $g.ToString('D')
+    return $true
+}
+$t = ''; $c = ''
+if (-not (Valid-Guid $tenantId ([ref]$t)) -or -not (Valid-Guid $clientId ([ref]$c))) {
+    Result 'D2' 'App registration IDs read' 'Failed' ("tenant ID {0}, client ID {1}: both must be set up in Task Planner first." -f (Mask $tenantId), (Mask $clientId))
+    Finish 5
+}
+$tenantId = $t; $clientId = $c
+$bindingNote = 'no sign-in recorded yet'
+if (($names -contains 'binding') -and $null -ne $settings.binding -and ($settings.binding.PSObject.Properties.Name -contains 'tenantId')) {
+    if ([string]$settings.binding.tenantId -ieq $tenantId) { $bindingNote = 'your own sign-in used this tenant' }
+    else {
+        Result 'D2' 'App registration IDs read' 'Failed' 'your recorded sign-in is for a different tenant than the one set up; fix that in Task Planner first.'
+        Finish 5
+    }
+}
+Result 'D2' 'App registration IDs read (only these two values)' 'Passed' ("tenant {0}, client {1}; {2}" -f (Mask $tenantId), (Mask $clientId), $bindingNote)
+
+# ---- D3: build the package
+$templates = Join-Path $ToolFolder 'package-template'
+$needed = @('Install-TaskPlanner.ps1', 'Install-TaskPlanner.cmd', 'Uninstall-TaskPlanner.ps1', 'Uninstall-TaskPlanner.cmd', 'README.txt')
+foreach ($n in $needed) {
+    if (-not (Test-Path -LiteralPath (Join-Path $templates $n))) {
+        Result 'D3' 'Package built' 'Failed' "package-template\$n is missing. Extract the whole tool ZIP into one folder."
+        Finish 5
+    }
+}
+$pkgName = "TaskPlanner-v$version-deployment"
+$pkg = Join-Path $Work $pkgName
+New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+$exeName = "TaskPlanner-v$version.exe"
+Copy-Item -LiteralPath $installedExe -Destination (Join-Path $pkg $exeName)
+$packagedOn = $Started.ToString('yyyy-MM-dd')
+$utf8Bom = New-Object Text.UTF8Encoding $true  # Windows PowerShell 5.1 reads a BOM-less script as ANSI
+foreach ($n in $needed) {
+    $text = [IO.File]::ReadAllText((Join-Path $templates $n))
+    $text = $text.Replace('@@VERSION@@', $version).Replace('@@SHA256@@', $hash).Replace('@@TENANT_ID@@', $tenantId).Replace('@@CLIENT_ID@@', $clientId)
+    $text = $text.Replace('@@PACKAGED_ON@@', $packagedOn).Replace('@@TENANT_TAIL@@', $tenantId.Substring($tenantId.Length - 4)).Replace('@@CLIENT_TAIL@@', $clientId.Substring($clientId.Length - 4))
+    $text = ($text -replace "`r?`n", "`r`n")
+    $enc = if ($n -like '*.ps1') { $utf8Bom } else { New-Object Text.UTF8Encoding $false }
+    [IO.File]::WriteAllText((Join-Path $pkg $n), $text, $enc)
+}
+Result 'D3' 'Package built' 'Passed' "$pkgName with $exeName, Install-TaskPlanner.cmd/.ps1, Uninstall-TaskPlanner.cmd/.ps1, README.txt"
+
+# ---- D4: check the package before it leaves this PC
+$problems = New-Object System.Collections.Generic.List[string]
+$files = @(Get-ChildItem -LiteralPath $pkg -Recurse -File)
+$expected = @($exeName) + $needed | Sort-Object
+$actual = @($files | ForEach-Object { $_.Name }) | Sort-Object
+if (($expected -join '|') -ne ($actual -join '|')) { $problems.Add("files are [$($actual -join ', ')], expected [$($expected -join ', ')]") }
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $pkg $exeName)).Hash.ToLowerInvariant() -ne $hash) { $problems.Add('the packaged installer hash differs') }
+foreach ($f in $files | Where-Object { $_.Extension -ne '.exe' }) {
+    $text = [IO.File]::ReadAllText($f.FullName)
+    if ($text -match '@@[A-Z_]+@@') { $problems.Add("$($f.Name) has a placeholder left") }
+    if ($text -match '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}') { $problems.Add("$($f.Name) holds an address") }
+    if ($text -match 'eyJ[A-Za-z0-9_-]{8,}') { $problems.Add("$($f.Name) holds something shaped like a token") }
+    foreach ($m in [regex]::Matches($text, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')) {
+        if ($m.Value -ine $tenantId -and $m.Value -ine $clientId) { $problems.Add("$($f.Name) holds an ID other than the tenant and client IDs") }
+    }
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME)) { if ($v -and $v.Length -ge 4 -and [regex]::IsMatch($text, '\b' + [regex]::Escape($v) + '\b', 'IgnoreCase')) { $problems.Add("$($f.Name) holds this PC's user or computer name") } }
+}
+if ($problems.Count -gt 0) {
+    Result 'D4' 'Package holds only the installer, scripts, README and the two IDs' 'Failed' ($problems -join '; ')
+    Finish 4
+}
+Result 'D4' 'Package holds only the installer, scripts, README and the two IDs' 'Passed' 'no address, token, other ID, user or computer name; nothing from your data folder'
+
+# ---- D5: the package's own check (hash and IDs), as a user's PC will run it, changing nothing
+$ps = Join-Path $PSHOME 'powershell.exe'
+if (-not (Test-Path -LiteralPath $ps)) { $ps = 'powershell.exe' }
+$p = Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $pkg 'Install-TaskPlanner.ps1')`"", '-CheckOnly', '-Quiet') -PassThru -Wait -WindowStyle Hidden
+if ($p.ExitCode -ne 0) {
+    Result 'D5' 'Package check run (Install-TaskPlanner.ps1 -CheckOnly)' 'Failed' "exit code $($p.ExitCode)"
+    Finish 4
+}
+Result 'D5' 'Package check run (Install-TaskPlanner.ps1 -CheckOnly)' 'Passed' 'hash and IDs valid; nothing changed'
+
+# ---- D6: the package's settings step, run on scratch copies in a temp folder (never on your own settings)
+$scratch = Join-Path $Work 'settings-test'
+$otherId = [Guid]::NewGuid().ToString('D')  # a made-up registration
+$appStyle = @"
+{
+  "formatVersion": 1,
+  "tenantId": null,
+  "clientId": null,
+  "timeZoneId": "Eastern Standard Time",
+  "startAtSignIn": false,
+  "theme": "dark",
+  "binding": null,
+  "bookingEnabled": false,
+  "paused": false,
+  "windowWidth": 900,
+  "windowHeight": null
+}
+"@
+$cases = @(
+    @{ Name = 'new PC, no settings'; Text = $null; Code = 0; Ids = $true },
+    @{ Name = 'opened before setup'; Text = $appStyle; Code = 0; Ids = $true },
+    @{ Name = 'already set up the same'; Text = "{ `"formatVersion`": 1, `"tenantId`": `"$tenantId`", `"clientId`": `"$clientId`" }"; Code = 0; Ids = $true },
+    @{ Name = 'set up for another registration'; Text = "{ `"formatVersion`": 1, `"tenantId`": `"$otherId`", `"clientId`": `"$otherId`" }"; Code = 7; Ids = $false },
+    @{ Name = 'written by a newer version'; Text = '{ "formatVersion": 2 }'; Code = 6; Ids = $false },
+    @{ Name = 'damaged file'; Text = '{ not json'; Code = 6; Ids = $false })
+$caseProblems = New-Object System.Collections.Generic.List[string]
+$i = 0
+foreach ($case in $cases) {
+    $i++
+    $file = Join-Path $scratch "$i\settings.json"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+    if ($null -ne $case.Text) { [IO.File]::WriteAllText($file, $case.Text, (New-Object Text.UTF8Encoding $false)) }
+    $before = if ($null -ne $case.Text) { $case.Text } else { '' }
+    $p = Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $pkg 'Install-TaskPlanner.ps1')`"", '-Quiet', '-SettingsTest', "`"$file`"") -PassThru -Wait -WindowStyle Hidden
+    $after = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { '' }
+    $ok = $p.ExitCode -eq $case.Code
+    if ($ok -and $case.Ids) {
+        $j = $null; try { $j = $after | ConvertFrom-Json } catch { }
+        $ok = $null -ne $j -and [string]$j.tenantId -eq $tenantId -and [string]$j.clientId -eq $clientId -and [int]$j.formatVersion -eq 1
+        if ($ok -and $case.Name -eq 'opened before setup') { $ok = $j.theme -eq 'dark' -and $j.windowWidth -eq 900 -and (Test-Path -LiteralPath "$file.before-deploy") }
+    }
+    if ($ok -and -not $case.Ids) { $ok = $after -eq $before }
+    if (-not $ok) { $caseProblems.Add("$($case.Name): exit code $($p.ExitCode), expected $($case.Code)") }
+}
+if ($caseProblems.Count -gt 0) {
+    Result 'D6' 'Package fills in the IDs correctly (6 cases on scratch files)' 'Failed' ($caseProblems -join '; ')
+    Finish 4
+}
+Result 'D6' 'Package fills in the IDs correctly (6 cases on scratch files)' 'Passed' 'new, opened before setup, same IDs, other registration (left alone), newer version (left alone), damaged (left alone)'
+Remove-Item -Recurse -Force -LiteralPath $scratch
+
+# ---- D7: the ZIP to hand out
+$zip = Join-Path $OutputFolder "$pkgName.zip"
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -Path (Join-Path $pkg '*') -DestinationPath $zip
+$zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$zip.sha256", "$zipHash  $pkgName.zip`r`n", (New-Object Text.UTF8Encoding $false))
+Result 'D7' 'Deployment ZIP saved' 'Passed' "$zip, SHA-256 $zipHash$(if ($outputNote) { "; $outputNote" })"
+
+$Lines.Add('')
+$Lines.Add('Not automated (for IT, in Entra): assign the people or a group to the Task Planner enterprise app, and')
+$Lines.Add('check the admin consent covers them. See DEPLOYMENT-TENANT-STEPS.txt in the tool folder.')
+Say ''
+Say "Package: $zip" 'Green'
+Finish 0

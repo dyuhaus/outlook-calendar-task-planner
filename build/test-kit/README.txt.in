@@ -1,0 +1,25 @@
+Task Planner v@VERSION@ test kit
+================================
+
+1. Extract this whole ZIP into one folder (for example Downloads\TaskPlanner-v@VERSION@-test-kit).
+2. Double-click Run-TaskPlannerTests.cmd. Do not use "Run as administrator".
+3. Leave the PC alone until the window says "Results: ..." (usually 3 to 10 minutes).
+   Outlook may show events named "Task Planner write test (safe to delete)" and
+   "Task Planner self-test N (safe to delete)" and a short "Lunch" come and go. That is expected.
+4. Send back the ZIP it saved on your Desktop: TaskPlanner-test-results-v@VERSION@-<date>.zip.
+
+What it does: checks the installer's SHA-256 (@SHA256@),
+installs or updates Task Planner without its window, runs the gate checks through the app's
+own code (every write through the safety gate, only the app's own private events with no
+attendees, removed again at the end), starts Task Planner again in the background, and saves the
+results. The results hold no task or meeting titles, e-mail addresses, tokens or IDs.
+
+At the end, Pause is as it was. If booking was on before the run and every check passed, it is
+switched on again and your tasks are booked as usual. Otherwise it is left off (Preview only):
+switch it on again in Settings once you have reviewed the results.
+
+If Windows blocks the script ("running scripts is disabled" or a signing error), your PC's policy
+does not allow unsigned PowerShell scripts. Tell Claude: the same checks can then be started from
+Command Prompt instead.
+
+Code written by an AI model (Claude, Anthropic) under the owner's direction.

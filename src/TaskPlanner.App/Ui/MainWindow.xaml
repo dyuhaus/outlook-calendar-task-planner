@@ -1,0 +1,787 @@
+<Window x:Class="TaskPlanner.App.Ui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Task Planner" Width="1240" Height="820" MinWidth="560" MinHeight="400" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" Style="{DynamicResource TP.Window}" SizeChanged="Window_SizeChanged">
+  <Window.Resources>
+    <!-- Icons from the mockup, drawn as strokes so they follow the theme. -->
+    <Geometry x:Key="Icon.Lock">M7,11 L17,11 A1,1 0 0 1 18,12 L18,19 A1,1 0 0 1 17,20 L7,20 A1,1 0 0 1 6,19 L6,12 A1,1 0 0 1 7,11 Z M8.5,11 L8.5,8 A3.5,3.5 0 0 1 15.5,8 L15.5,11</Geometry>
+    <Geometry x:Key="Icon.Warn">M12,3 L22,20 L2,20 Z M12,10 L12,14 M12,17 L12,17.2</Geometry>
+    <Style x:Key="TodayBar" TargetType="Border">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Kind}" Value="block"><Setter Property="Background" Value="{DynamicResource TP.Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="meeting"><Setter Property="Background" Value="{DynamicResource TP.Legendbusy}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="oof"><Setter Property="Background" Value="{DynamicResource TP.Oofborder}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="freemeeting"><Setter Property="Background" Value="{DynamicResource TP.Freelegend}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="TodayTitle" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource TP.Text}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Kind}" Value="free">
+          <Setter Property="FontWeight" Value="Normal" />
+          <Setter Property="Foreground" Value="{DynamicResource TP.Text2}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="ChipTemplate">
+      <Border CornerRadius="10" Padding="8,2" Margin="0,6,6,0">
+        <Border.Style>
+          <Style TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource TP.Previewbg}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Text2}" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Kind}" Value="risk">
+                <Setter Property="Background" Value="{DynamicResource TP.Warnbg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Warntext}" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Kind}" Value="info">
+                <Setter Property="Background" Value="{DynamicResource TP.Tint}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Tinttext}" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
+        <TextBlock Text="{Binding Text}" FontSize="12" />
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Header, as in the mockup: logo, name, status, mode badge, Sync now, Pause, Add task. -->
+    <Border Grid.Row="0" Background="{DynamicResource TP.Surface}" BorderBrush="{DynamicResource TP.Border}" BorderThickness="0,0,0,1" Padding="24,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+          <Path Width="24" Height="24" Margin="0,0,10,0" Stretch="None" Stroke="{DynamicResource TP.Accent}" StrokeThickness="1.8"
+                StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                Data="M6,5 L18,5 A3,3 0 0 1 21,8 L21,18 A3,3 0 0 1 18,21 L6,21 A3,3 0 0 1 3,18 L3,8 A3,3 0 0 1 6,5 Z M3,10 L21,10 M8,3 L8,7 M16,3 L16,7 M9,15 L11,17 L15,13" />
+          <TextBlock Text="Task Planner" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <Border CornerRadius="11" Padding="10,3" Margin="0,2" VerticalAlignment="Center">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource TP.Previewbg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Text2}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding StatusKind}" Value="ok">
+                    <Setter Property="Background" Value="{DynamicResource TP.Okbg}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Oktext}" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding StatusKind}" Value="warn">
+                    <Setter Property="Background" Value="{DynamicResource TP.Warnbg}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Warntext}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
+              <TextBlock Text="{Binding StatusText}" FontSize="13" />
+            </StackPanel>
+          </Border>
+          <Border CornerRadius="11" Padding="10,3" Margin="8,2,0,2" VerticalAlignment="Center" Background="{DynamicResource TP.Previewbg}">
+            <TextBlock Text="{Binding PreviewText}" FontSize="13" Foreground="{DynamicResource TP.Text2}" />
+          </Border>
+        </WrapPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Button Content="Sync now" Margin="0" IsEnabled="{Binding CanSync}" Click="SyncNow_Click" AutomationProperties.Name="Sync now" />
+          <Button Content="{Binding PauseText}" Margin="8,0,0,0" Click="Pause_Click" ToolTip="Pause stops every write to Outlook until you resume (C10)" />
+          <Button Content="Add task" Margin="8,0,0,0" Style="{DynamicResource TP.PrimaryButton}" Click="AddTask_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Banner for anything that needs the user: setup, sign-in, account mismatch, read failure. -->
+    <Border Grid.Row="1" Visibility="{Binding BannerVisibility}" Background="{DynamicResource TP.Warnbg}" Padding="24,10,16,2">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+          <Button Content="Set up..." Visibility="{Binding SetupButtonVisibility}" Click="Setup_Click" />
+          <Button Content="Sign in" Visibility="{Binding SignInButtonVisibility}" Click="SignIn_Click" />
+          <Button Content="Use Edge instead" Visibility="{Binding BrowserButtonVisibility}" Click="UseBrowser_Click" />
+          <Button Content="Use this account instead" Visibility="{Binding RebindButtonVisibility}" Click="Rebind_Click" />
+        </WrapPanel>
+        <TextBlock Text="{Binding BannerText}" Foreground="{DynamicResource TP.Warntext}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,8" />
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="NavColumn" Width="200" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel x:Name="NavPanel" Grid.Column="0" Margin="12,16">
+        <RadioButton x:Name="NavToday" GroupName="Nav" Style="{DynamicResource TP.Nav}" IsChecked="True" Checked="Nav_Checked" AutomationProperties.Name="Today" ToolTip="Today">
+          <StackPanel Orientation="Horizontal">
+            <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                  Data="M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 Z M12,7 L12,12 L15,14" />
+            <TextBlock x:Name="NavLabelToday" Text="Today" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="NavTasks" GroupName="Nav" Style="{DynamicResource TP.Nav}" Checked="Nav_Checked" AutomationProperties.Name="Tasks" ToolTip="Tasks">
+          <StackPanel Orientation="Horizontal">
+            <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                  Data="M9,6 L20,6 M9,12 L20,12 M9,18 L20,18 M4,6 L5,6 M4,12 L5,12 M4,18 L5,18" />
+            <TextBlock x:Name="NavLabelTasks" Text="Tasks" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="NavWeek" GroupName="Nav" Style="{DynamicResource TP.Nav}" Checked="Nav_Checked" AutomationProperties.Name="Week" ToolTip="Week">
+          <StackPanel Orientation="Horizontal">
+            <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.8" StrokeLineJoin="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                  Data="M5,5 L19,5 A2,2 0 0 1 21,7 L21,19 A2,2 0 0 1 19,21 L5,21 A2,2 0 0 1 3,19 L3,7 A2,2 0 0 1 5,5 Z M3,10 L21,10 M9,10 L9,21 M15,10 L15,21" />
+            <TextBlock x:Name="NavLabelWeek" Text="Week" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="NavSettings" GroupName="Nav" Style="{DynamicResource TP.Nav}" Checked="Nav_Checked" AutomationProperties.Name="Settings" ToolTip="Settings">
+          <StackPanel Orientation="Horizontal">
+            <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                  Data="M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2 L12,5 M12,19 L12,22 M2,12 L5,12 M19,12 L22,12 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M4.9,19.1 L7,17 M17,7 L19.1,4.9" />
+            <TextBlock x:Name="NavLabelSettings" Text="Settings" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="NavAbout" GroupName="Nav" Style="{DynamicResource TP.Nav}" Checked="Nav_Checked" AutomationProperties.Name="About" ToolTip="About">
+          <StackPanel Orientation="Horizontal">
+            <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                  Data="M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 Z M12,11 L12,17 M12,7.5 L12,7.6" />
+            <TextBlock x:Name="NavLabelAbout" Text="About" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+      </StackPanel>
+
+      <!-- Today (mockup "Today") -->
+      <ScrollViewer x:Name="TodayPage" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="32,24,24,40" Focusable="False">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="TodaySideColumn" Width="300" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <StackPanel x:Name="TodayMain" Grid.Column="0" Margin="0,0,32,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="&#x2039;" Click="DayPrev_Click" MinWidth="40" AutomationProperties.Name="Previous day" />
+                <Button Content="Today" Click="DayToday_Click" AutomationProperties.Name="Back to today" IsEnabled="{Binding TodayIsOtherDay}" />
+                <Button Content="&#x203A;" Click="DayNext_Click" MinWidth="40" AutomationProperties.Name="Next day" />
+              </StackPanel>
+              <TextBlock Text="{Binding TodayHeading}" Style="{DynamicResource TP.H1}" TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock Text="{Binding TodaySummary}" Style="{DynamicResource TP.Secondary}" FontSize="14" Margin="0,6,0,12" />
+            <WrapPanel x:Name="LunchPanel" Margin="0,0,0,4">
+              <TextBlock Text="Lunch at" VerticalAlignment="Center" Margin="0,0,8,8" />
+              <ComboBox x:Name="LunchTime" Width="120" MaxDropDownHeight="320" Margin="0,0,8,8" AutomationProperties.Name="Lunch time" />
+              <TextBlock Text="for" VerticalAlignment="Center" Margin="0,0,8,8" />
+              <ComboBox x:Name="LunchLength" Width="90" Margin="0,0,8,8" AutomationProperties.Name="Lunch length" />
+              <Button Content="Add lunch" Click="AddLunch_Click" Margin="0,0,0,8" />
+            </WrapPanel>
+            <TextBlock x:Name="LunchError" Foreground="{DynamicResource TP.Danger}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+            <TextBlock Text="{Binding TodayEmptyText}" Visibility="{Binding TodayEmptyVisibility}" Style="{DynamicResource TP.Secondary}" Margin="0,0,0,12" />
+            <ItemsControl ItemsSource="{Binding TodayRows}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <!-- "Now" marker -->
+                    <DockPanel Visibility="{Binding NowVisibility}" Margin="0,0,0,14">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TP.Danger}" Margin="8,0,0,0" />
+                      <Rectangle Height="2" Fill="{DynamicResource TP.Now}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Grid Visibility="{Binding ItemVisibility}" Opacity="{Binding RowOpacity}" Margin="0,0,0,16">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="4" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource TP.Text2}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                      <Border Grid.Column="1" Style="{StaticResource TodayBar}" />
+                      <StackPanel Grid.Column="2" Margin="12,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                          <Path Visibility="{Binding LockVisibility}" Width="14" Height="14" Margin="0,0,6,0" Stretch="Uniform" VerticalAlignment="Center"
+                                Stroke="{DynamicResource TP.Text2}" StrokeThickness="1.6" Data="{StaticResource Icon.Lock}" ToolTip="From your calendar: never changed by Task Planner" />
+                          <TextBlock Text="{Binding Title}" Visibility="{Binding TitleTextVisibility}" Style="{StaticResource TodayTitle}" />
+                          <Button Visibility="{Binding TitleButtonVisibility}" Style="{DynamicResource TP.TitleButton}" Tag="{Binding TaskId}" Click="EditTask_Click"
+                                  AutomationProperties.Name="{Binding Title}">
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                          </Button>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Detail}" Visibility="{Binding DetailVisibility}" Style="{DynamicResource TP.Secondary}" Margin="0,2,0,0" />
+                        <ItemsControl ItemsSource="{Binding Chips}" Visibility="{Binding ChipsVisibility}" ItemTemplate="{StaticResource ChipTemplate}" Focusable="False">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Grid>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,8,0,0" Text="{Binding TodayFootnote}" />
+          </StackPanel>
+          <ItemsControl x:Name="TodaySide" Grid.Column="1" ItemsSource="{Binding SideCards}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{DynamicResource TP.Card}">
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                      <Path Visibility="{Binding WarnIconVisibility}" Width="18" Height="18" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+                            Stroke="{DynamicResource TP.Text}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Icon.Warn}" />
+                      <TextBlock Text="{Binding Heading}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap">
+                      <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+                      <Run Text="{Binding Text, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding Hint}" Visibility="{Binding HintVisibility}" Style="{DynamicResource TP.Secondary}" Margin="0,8,0,0" />
+                    <WrapPanel Margin="0,12,0,0">
+                      <Button Content="Done" Tag="{Binding TaskId}" Click="ReviewDone_Click" Visibility="{Binding ReviewVisibility}" />
+                      <Button Content="Not done" Tag="{Binding TaskId}" Click="ReviewNotDone_Click" Visibility="{Binding ReviewVisibility}" />
+                      <Button Content="Edit task" Tag="{Binding TaskId}" Click="EditTask_Click" Visibility="{Binding EditVisibility}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- Tasks (mockup "Tasks") -->
+      <ScrollViewer x:Name="TasksPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="32,24,24,40" Focusable="False">
+        <StackPanel MinWidth="740" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+          <DockPanel Margin="0,0,0,16">
+            <TextBlock Text="Tasks" Style="{DynamicResource TP.H1}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <RadioButton x:Name="FilterOpen" GroupName="TaskFilter" Style="{DynamicResource TP.Segment}" Content="Open" IsChecked="True" Checked="TaskFilter_Changed" Margin="0,0,6,0" />
+              <RadioButton x:Name="FilterDone" GroupName="TaskFilter" Style="{DynamicResource TP.Segment}" Content="Done" Checked="TaskFilter_Changed" Margin="0,0,16,0" />
+              <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TP.Text2}" />
+              <TextBox x:Name="TaskSearch" Width="220" TextChanged="TaskFilter_Changed" AutomationProperties.Name="Search tasks" />
+            </StackPanel>
+          </DockPanel>
+          <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="56" />
+              <ColumnDefinition Width="*" MinWidth="140" />
+              <ColumnDefinition Width="84" />
+              <ColumnDefinition Width="76" />
+              <ColumnDefinition Width="150" />
+              <ColumnDefinition Width="230" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Done" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="1" Text="Task" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="2" Text="Estimate" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="3" Text="Priority" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="4" Text="Deadline" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="5" Text="Schedule" FontWeight="SemiBold" FontSize="13" />
+          </Grid>
+          <TextBlock Text="{Binding TasksEmptyText}" Visibility="{Binding TasksEmptyVisibility}" Style="{DynamicResource TP.Secondary}" Margin="0,12" />
+          <ItemsControl ItemsSource="{Binding TaskRows}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{DynamicResource TP.Rule}" BorderThickness="0,1,0,0" Padding="0,10">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="56" />
+                      <ColumnDefinition Width="*" MinWidth="140" />
+                      <ColumnDefinition Width="84" />
+                      <ColumnDefinition Width="76" />
+                      <ColumnDefinition Width="150" />
+                      <ColumnDefinition Width="230" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Grid.Column="0" IsChecked="{Binding Done, Mode=OneWay}" Tag="{Binding Id}" Click="Done_Click" VerticalAlignment="Top" Margin="4,2,0,0"
+                              AutomationProperties.Name="{Binding DoneLabel}" />
+                    <Button Grid.Column="1" Style="{DynamicResource TP.TitleButton}" Tag="{Binding Id}" Click="EditTask_Click" Margin="0,0,12,0" AutomationProperties.Name="{Binding Title}">
+                      <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    </Button>
+                    <TextBlock Grid.Column="2" Text="{Binding Estimate}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Priority}" />
+                    <TextBlock Grid.Column="4" Text="{Binding Deadline}" TextWrapping="Wrap" Margin="0,0,8,0">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource TP.Text}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding DeadlineOverdue}" Value="True">
+                              <Setter Property="Foreground" Value="{DynamicResource TP.Danger}" />
+                              <Setter Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Grid.Column="5">
+                      <Border HorizontalAlignment="Left" CornerRadius="10">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Text}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding ScheduleKind}" Value="risk">
+                                <Setter Property="Background" Value="{DynamicResource TP.Warnbg}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Warntext}" />
+                                <Setter Property="Padding" Value="8,2" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding ScheduleKind}" Value="wait">
+                                <Setter Property="Background" Value="{DynamicResource TP.Previewbg}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Text2}" />
+                                <Setter Property="Padding" Value="8,2" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding ScheduleKind}" Value="review">
+                                <Setter Property="Background" Value="{DynamicResource TP.Tint}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource TP.Tinttext}" />
+                                <Setter Property="Padding" Value="8,2" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Schedule}" TextWrapping="Wrap" FontSize="13" />
+                      </Border>
+                      <Button Content="Not done: plan it again" Style="{DynamicResource TP.LinkButton}" Tag="{Binding Id}" Click="ReviewNotDone_Click" Margin="0,6,0,0"
+                              Visibility="{Binding NotDoneVisibility}" FontSize="13" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,16,0,0"
+                     Text="Ticking Done removes the task's future blocks from the plan and keeps past ones. Select a task to edit it. A task whose planned time has passed waits for Done or Not done." />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Task editor (mockup "Edit task"). Recurrence arrives in M3. -->
+      <ScrollViewer x:Name="EditorPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="32,16,32,40" Focusable="False">
+        <StackPanel MaxWidth="760" MinWidth="440" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+          <Button Style="{DynamicResource TP.LinkButton}" Click="EditorCancel_Click" Margin="0,0,0,12" AutomationProperties.Name="Back to tasks">
+            <TextBlock Text="&#x2039; Back to tasks" />
+          </Button>
+          <TextBlock x:Name="EditorHeading" Text="Edit task" Style="{DynamicResource TP.H1}" Margin="0,0,0,16" />
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Title" FontWeight="SemiBold" Margin="0,0,0,6" />
+              <TextBox x:Name="EdTitle" MaxLength="200" AutomationProperties.Name="Title" />
+              <TextBlock Text="Notes" FontWeight="SemiBold" Margin="0,16,0,6" />
+              <TextBox x:Name="EdNotes" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" Height="80" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                       AutomationProperties.Name="Notes" />
+              <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,4,0,0" Text="Title and notes stay on this PC. They are never logged and never written to Outlook in this version." />
+
+              <Grid Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="48" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Estimate" FontWeight="SemiBold" Margin="0,0,0,6" />
+                  <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="EdHours" Width="70" AutomationProperties.Name="Estimate hours" SelectionChanged="EditorField_Changed" />
+                    <TextBlock Text="h" VerticalAlignment="Center" Margin="6,0,12,0" />
+                    <ComboBox x:Name="EdMinutes" Width="70" AutomationProperties.Name="Estimate minutes" SelectionChanged="EditorField_Changed" />
+                    <TextBlock Text="m" VerticalAlignment="Center" Margin="6,0,0,0" />
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Priority" FontWeight="SemiBold" Margin="0,0,0,6" />
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="EdPriHigh" GroupName="EdPriority" Style="{DynamicResource TP.Segment}" Content="High" />
+                    <RadioButton x:Name="EdPriNormal" GroupName="EdPriority" Style="{DynamicResource TP.Segment}" Content="Normal" />
+                    <RadioButton x:Name="EdPriLow" GroupName="EdPriority" Style="{DynamicResource TP.Segment}" Content="Low" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="EdEstimateNote" Style="{DynamicResource TP.Secondary}" Margin="0,6,0,0" />
+
+              <TextBlock Text="Repeats" FontWeight="SemiBold" Margin="0,20,0,6" />
+              <WrapPanel>
+                <RadioButton x:Name="EdRpNone" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Does not repeat" Checked="EditorField_Changed" />
+                <RadioButton x:Name="EdRpDaily" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Every work day" Checked="EditorField_Changed" />
+                <RadioButton x:Name="EdRpWeekly" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Weekly" Checked="EditorField_Changed" />
+                <RadioButton x:Name="EdRpMonthDate" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Monthly on a date" Checked="EditorField_Changed" />
+                <RadioButton x:Name="EdRpMonthPattern" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Monthly on a weekday" Checked="EditorField_Changed" />
+                <RadioButton x:Name="EdRpMonthLast" GroupName="EdRepeat" Style="{DynamicResource TP.Segment}" Content="Last day of the month" Checked="EditorField_Changed" />
+              </WrapPanel>
+              <StackPanel x:Name="EdRpDetails" Margin="0,8,0,0">
+                <WrapPanel x:Name="EdRpWeekDays" Margin="0,0,0,8">
+                  <CheckBox x:Name="EdRpMon" Content="Mon" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpTue" Content="Tue" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpWed" Content="Wed" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpThu" Content="Thu" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpFri" Content="Fri" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpSat" Content="Sat" Margin="0,0,12,0" Click="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpSun" Content="Sun" Margin="0,0,12,0" Click="EditorField_Changed" />
+                </WrapPanel>
+                <WrapPanel x:Name="EdRpDayPanel" Margin="0,0,0,8">
+                  <TextBlock Text="On day" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <ComboBox x:Name="EdRpDayOfMonth" Width="70" AutomationProperties.Name="Day of the month" SelectionChanged="EditorField_Changed" />
+                </WrapPanel>
+                <WrapPanel x:Name="EdRpPatternPanel" Margin="0,0,0,8">
+                  <TextBlock Text="On the" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <ComboBox x:Name="EdRpWeek" Width="100" Margin="0,0,8,0" AutomationProperties.Name="Which week" SelectionChanged="EditorField_Changed" />
+                  <ComboBox x:Name="EdRpPatternDay" Width="130" AutomationProperties.Name="Weekday" SelectionChanged="EditorField_Changed" />
+                </WrapPanel>
+                <WrapPanel Margin="0,0,0,8">
+                  <CheckBox x:Name="EdRpPreferred" Content="At a preferred time" VerticalAlignment="Center" Margin="0,0,8,0" Click="EditorField_Changed" />
+                  <ComboBox x:Name="EdRpTime" Width="120" MaxDropDownHeight="320" AutomationProperties.Name="Preferred time" SelectionChanged="EditorField_Changed" />
+                </WrapPanel>
+                <WrapPanel Margin="0,0,0,8">
+                  <TextBlock Text="Starts" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <DatePicker x:Name="EdRpStart" Width="150" AutomationProperties.Name="Series start date" SelectedDateChanged="EditorField_Changed" />
+                  <CheckBox x:Name="EdRpHasEnd" Content="Ends" VerticalAlignment="Center" Margin="16,0,8,0" Click="EditorField_Changed" />
+                  <DatePicker x:Name="EdRpEnd" Width="150" AutomationProperties.Name="Series end date" SelectedDateChanged="EditorField_Changed" />
+                </WrapPanel>
+                <TextBlock x:Name="EdRpSentence" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="EdRpPreview" Style="{DynamicResource TP.Secondary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Style="{DynamicResource TP.Secondary}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Each day's work is due by the end of that day. A day with no free time is flagged, not carried over. Changes apply from today on." />
+              </StackPanel>
+
+              <StackPanel x:Name="EdDeadlineSection">
+                <TextBlock Text="Deadline" FontWeight="SemiBold" Margin="0,20,0,6" />
+                <WrapPanel>
+                  <RadioButton x:Name="EdDlNone" GroupName="EdDeadline" Style="{DynamicResource TP.Segment}" Content="No deadline" Checked="EditorField_Changed" />
+                  <RadioButton x:Name="EdDlEod" GroupName="EdDeadline" Style="{DynamicResource TP.Segment}" Content="End of a workday" Checked="EditorField_Changed" />
+                  <RadioButton x:Name="EdDlAt" GroupName="EdDeadline" Style="{DynamicResource TP.Segment}" Content="Date and time" Checked="EditorField_Changed" />
+                </WrapPanel>
+                <WrapPanel x:Name="EdDuePanel" Margin="0,8,0,0">
+                  <TextBlock Text="Due" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <DatePicker x:Name="EdDate" Width="150" AutomationProperties.Name="Deadline date" SelectedDateChanged="EditorField_Changed" />
+                  <TextBlock x:Name="EdAtLabel" Text="at" VerticalAlignment="Center" Margin="12,0,8,0" />
+                  <ComboBox x:Name="EdTime" Width="120" MaxDropDownHeight="320" AutomationProperties.Name="Deadline time" />
+                  <TextBlock x:Name="EdEodText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource TP.Text2}" />
+                </WrapPanel>
+
+              </StackPanel>
+              <StackPanel x:Name="EdWaitsSection">
+                <TextBlock Text="Waits for" FontWeight="SemiBold" Margin="0,20,0,6" />
+                <TextBlock x:Name="EdWaitsNone" Text="Nothing. This task can start any time." Style="{DynamicResource TP.Secondary}" FontSize="14" />
+                <ItemsControl x:Name="EdWaits" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Margin="0,2">
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <Button Content="Remove" Style="{DynamicResource TP.LinkButton}" Tag="{Binding Id}" Click="RemoveWait_Click" FontSize="13" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel Margin="0,8,0,0">
+                  <ComboBox x:Name="EdAddWait" Width="320" Margin="0,0,8,8" AutomationProperties.Name="Add a task to wait for" />
+                  <Button Content="Add a task to wait for" Click="AddWait_Click" />
+                </WrapPanel>
+                <TextBlock x:Name="EdWaitedBy" Style="{DynamicResource TP.Secondary}" Margin="0,6,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="EdErrors" Foreground="{DynamicResource TP.Danger}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+          <DockPanel>
+            <Button x:Name="EdDelete" DockPanel.Dock="Right" Content="Delete task..." Click="EditorDelete_Click" Foreground="{DynamicResource TP.Danger}" />
+            <StackPanel Orientation="Horizontal">
+              <Button Content="Save" Style="{DynamicResource TP.PrimaryButton}" Click="EditorSave_Click" IsDefault="False" />
+              <Button Content="Cancel" Click="EditorCancel_Click" />
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Week (mockup "Week") -->
+      <ScrollViewer x:Name="WeekPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="32,24,24,40" Focusable="False">
+        <StackPanel MinWidth="520" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+          <DockPanel Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="&#x2039;" Click="WeekPrev_Click" MinWidth="40" AutomationProperties.Name="Previous week" />
+              <Button Content="{Binding WeekNavText}" Click="WeekThis_Click" AutomationProperties.Name="Back to this week" />
+              <Button Content="&#x203A;" Click="WeekNext_Click" MinWidth="40" AutomationProperties.Name="Next week" />
+              <Button Content="Export..." Click="ExportShownWeek_Click" Margin="8,0,0,0" AutomationProperties.Name="Export this week as a CSV file" />
+            </StackPanel>
+            <TextBlock Text="{Binding WeekHeading}" Style="{DynamicResource TP.H1}" VerticalAlignment="Center" />
+          </DockPanel>
+          <WrapPanel Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+              <Border Style="{DynamicResource TP.Swatch}" Background="{DynamicResource TP.Tint}" BorderBrush="{DynamicResource TP.Tintborder}" />
+              <TextBlock Text="{Binding BlockLegendText}" FontSize="13" Foreground="{DynamicResource TP.Legendtext}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+              <Border Style="{DynamicResource TP.Swatch}" Background="{DynamicResource TP.Busybg}" BorderBrush="{DynamicResource TP.Legendbusy}" />
+              <TextBlock Text="Busy or tentative, from your calendar (never changed)" FontSize="13" Foreground="{DynamicResource TP.Legendtext}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+              <Border Style="{DynamicResource TP.Swatch}" Background="{DynamicResource TP.Oofbg}" BorderBrush="{DynamicResource TP.Oofborder}" />
+              <TextBlock Text="Out of office" FontSize="13" Foreground="{DynamicResource TP.Legendtext}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+              <Border Style="{DynamicResource TP.Swatch}" Background="{DynamicResource TP.Surface}" BorderBrush="{DynamicResource TP.Freelegend}" />
+              <TextBlock Text="Free, working elsewhere or canceled" FontSize="13" Foreground="{DynamicResource TP.Legendtext}" />
+            </StackPanel>
+          </WrapPanel>
+          <ContentControl x:Name="WeekHost" Focusable="False" />
+          <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,12,0,0"
+                     Text="Red line: now. Select a task block to edit its task. Meeting titles are shown here only; they are never logged or saved." />
+          <TextBlock Text="{Binding ReadSummary}" Style="{DynamicResource TP.Secondary}" Margin="0,4,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Settings (mockup "Settings") -->
+      <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="32,24,32,40" Focusable="False">
+        <StackPanel MaxWidth="820" MinWidth="500" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+          <TextBlock Text="Settings" Style="{DynamicResource TP.H1}" Margin="0,0,0,16" />
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Account and calendar" Style="{DynamicResource TP.H2}" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="190" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Signed in as" Style="{DynamicResource TP.Label}" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding AccountText, Mode=OneWay}" Style="{DynamicResource TP.Value}" />
+                <TextBlock Grid.Row="1" Text="Sign-in method" Style="{DynamicResource TP.Label}" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SignInMethodText, Mode=OneWay}" Style="{DynamicResource TP.Value}" />
+                <TextBlock Grid.Row="2" Text="Calendar" Style="{DynamicResource TP.Label}" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="Primary calendar only" Style="{DynamicResource TP.Value}" />
+                <TextBlock Grid.Row="3" Text="Permission" Style="{DynamicResource TP.Label}" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="Read and write your calendar (Calendars.ReadWrite). The app writes only its own appointments." Style="{DynamicResource TP.Value}" />
+                <TextBlock Grid.Row="4" Text="Account check" Style="{DynamicResource TP.Label}" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding BindingText, Mode=OneWay}" Style="{DynamicResource TP.Value}" />
+              </Grid>
+              <WrapPanel Margin="0,12,0,0">
+                <Button Content="Sign in again" Click="SignIn_Click" />
+                <Button Content="Use Edge sign-in" Click="UseBrowser_Click" />
+                <Button Content="Sign out" Click="SignOut_Click" />
+                <Button Content="Change tenant or client ID..." Click="Setup_Click" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Changes to Outlook" Style="{DynamicResource TP.H2}" />
+              <RadioButton x:Name="ModePreview" GroupName="BookingMode" Content="Preview only: show plans here, write nothing to Outlook" Margin="0,2" Click="ModePreview_Click"
+                           Foreground="{DynamicResource TP.Text}" />
+              <RadioButton x:Name="ModeBook" GroupName="BookingMode" Content="Book task time in Outlook" Margin="0,2" Click="ModeBook_Click" IsEnabled="{Binding CanBook}"
+                           Foreground="{DynamicResource TP.Text}" />
+              <TextBlock Text="{Binding BookingHint}" Style="{DynamicResource TP.Secondary}" Margin="0,6,0,0" />
+
+              <TextBlock Text="Write test" FontWeight="SemiBold" Margin="0,18,0,4" />
+              <TextBlock TextWrapping="Wrap" Style="{DynamicResource TP.Secondary}" FontSize="14"
+                         Text="Creates one 15-minute event titled &quot;Task Planner write test (safe to delete)&quot;, shown as Free and Private, in the next free slot inside work hours at least 30 minutes ahead. Run each step, then check Outlook before the next." />
+              <TextBlock Margin="0,8,0,0">
+                <Run Text="Status: " Foreground="{DynamicResource TP.Text2}" />
+                <Run Text="{Binding WriteTestStepText, Mode=OneWay}" FontWeight="SemiBold" />
+              </TextBlock>
+              <WrapPanel Margin="0,10,0,0">
+                <Button Content="1. Create" Click="WriteTestCreate_Click" IsEnabled="{Binding CanCreateTest}" />
+                <Button Content="2. Move 15 minutes later" Click="WriteTestMove_Click" IsEnabled="{Binding CanMoveTest}" />
+                <Button Content="3. Delete" Click="WriteTestDelete_Click" IsEnabled="{Binding CanDeleteTest}" />
+                <Button Content="Start over" Click="WriteTestReset_Click" IsEnabled="{Binding CanResetTest}" />
+              </WrapPanel>
+              <TextBlock Text="{Binding WriteTestMessage}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource TP.Danger}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding WriteTestOk}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource TP.Oktext}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+
+              <TextBlock Text="Remove future Task Planner events" FontWeight="SemiBold" Margin="0,18,0,4" />
+              <TextBlock TextWrapping="Wrap" Style="{DynamicResource TP.Secondary}" FontSize="14"
+                         Text="Shows the list first, then deletes only the app's own future appointments. Past events, events with attendees and anything the app did not create are never touched. Booking is switched off, so nothing is booked again." />
+              <WrapPanel Margin="0,10,0,0">
+                <Button Content="Remove future Task Planner events..." Click="RemoveEvents_Click" />
+              </WrapPanel>
+              <TextBlock Text="{Binding RemovalMessage}" TextWrapping="Wrap" Foreground="{DynamicResource TP.Text2}" />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Work schedule" Style="{DynamicResource TP.H2}" />
+              <TextBlock Text="Work days" Style="{DynamicResource TP.Label}" />
+              <WrapPanel x:Name="SetWorkDays" Margin="0,0,0,8">
+                <CheckBox x:Name="WdMon" Content="Mon" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdTue" Content="Tue" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdWed" Content="Wed" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdThu" Content="Thu" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdFri" Content="Fri" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdSat" Content="Sat" Margin="0,4,16,4" />
+                <CheckBox x:Name="WdSun" Content="Sun" Margin="0,4,16,4" />
+              </WrapPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="260" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Day starts" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="SetDayStart" Width="140" HorizontalAlignment="Left" Margin="0,4" MaxDropDownHeight="320" AutomationProperties.Name="Day starts" />
+                <TextBlock Grid.Row="1" Text="Day ends (deadline &quot;end of day&quot;)" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SetDayEnd" Width="140" HorizontalAlignment="Left" Margin="0,4" MaxDropDownHeight="320" AutomationProperties.Name="Day ends" />
+                <TextBlock Grid.Row="2" Text="Time zone" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="2" Grid.Column="1" x:Name="SetZone" MaxWidth="460" HorizontalAlignment="Left" Margin="0,4" MaxDropDownHeight="360" AutomationProperties.Name="Time zone" />
+              </Grid>
+              <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,8,0,0" Text="Days off: add an all-day Out of office event in Outlook and the app will plan around it." />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Planning rules" Style="{DynamicResource TP.H2}" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="260" />
+                  <ColumnDefinition Width="90" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Shortest block" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="SetMin" Margin="0,4" AutomationProperties.Name="Shortest block, minutes" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="minutes" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="1" Text="Longest block" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="SetMax" Margin="0,4" AutomationProperties.Name="Longest block, minutes" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="minutes" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="Gap between task blocks" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="SetGap" Margin="0,4" AutomationProperties.Name="Gap between task blocks, minutes" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="minutes" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="3" Text="Buffer before and after meetings" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="3" Grid.Column="1" x:Name="SetBuffer" Margin="0,4" AutomationProperties.Name="Buffer before and after meetings, minutes" />
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="minutes" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="4" Text="Keep free each day" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="4" Grid.Column="1" x:Name="SetKeepFree" Margin="0,4" AutomationProperties.Name="Keep free each day, percent" />
+                <TextBlock Grid.Row="4" Grid.Column="2" Text="% of free work time" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="5" Text="Don't move blocks that start within" Style="{DynamicResource TP.Label}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="5" Grid.Column="1" x:Name="SetProtect" Margin="0,4" AutomationProperties.Name="Don't move blocks that start within, minutes" />
+                <TextBlock Grid.Row="5" Grid.Column="2" Text="minutes" Style="{DynamicResource TP.Label}" Margin="8,4" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock x:Name="SetErrors" Foreground="{DynamicResource TP.Danger}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+              <TextBlock x:Name="SetSaved" Foreground="{DynamicResource TP.Oktext}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
+                         Text="Saved. The plan is updated at the next sync, which starts now." />
+              <WrapPanel Margin="0,12,0,0">
+                <Button Content="Save schedule and rules" Style="{DynamicResource TP.PrimaryButton}" Click="SaveRules_Click" />
+                <Button Content="Restore defaults" Click="DefaultRules_Click" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Appearance" Style="{DynamicResource TP.H2}" />
+              <WrapPanel x:Name="ThemeChoices" />
+              <TextBlock Style="{DynamicResource TP.Secondary}" TextWrapping="Wrap" Margin="0,8,0,0" Text="One theme for every window. A Windows contrast theme is always followed." />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Startup" Style="{DynamicResource TP.H2}" />
+              <CheckBox Content="Start Task Planner when I sign in to Windows" IsChecked="{Binding StartAtSignIn}" Click="StartAtSignIn_Click" />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Backup and restore" Style="{DynamicResource TP.H2}" />
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Text="A copy of your tasks and settings is kept each day; the last 7 are kept. Backups never hold sign-in tokens or logs." />
+              <WrapPanel Margin="0,0,0,12">
+                <Button Content="Save a copy to a folder..." Click="SaveBackup_Click" />
+              </WrapPanel>
+              <TextBlock Text="Restore" FontWeight="SemiBold" Margin="0,0,0,6" />
+              <WrapPanel>
+                <ComboBox x:Name="BackupList" Width="280" Margin="0,0,8,8" AutomationProperties.Name="Backup to restore" />
+                <Button Content="Restore..." Click="RestoreBackup_Click" Margin="0,0,8,8" />
+                <Button Content="Restore from a folder..." Click="RestoreFromFolder_Click" Margin="0,0,0,8" />
+              </WrapPanel>
+              <TextBlock x:Name="BackupResult" TextWrapping="Wrap" Style="{DynamicResource TP.Secondary}" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Export a week" Style="{DynamicResource TP.H2}" />
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Text="Saves one week, Monday to Sunday, as a CSV file for Excel: Task Planner's events with their task and state, your other meetings with their title, times and status, and the hours per task. The week is read from your calendar when you export. The file holds meeting titles, so keep it private." />
+              <WrapPanel>
+                <TextBlock Text="Week containing" VerticalAlignment="Center" Margin="0,0,8,8" />
+                <DatePicker x:Name="ExportWeekDate" Width="150" Margin="0,0,8,8" AutomationProperties.Name="A day in the week to export" />
+                <Button Content="Export week..." Click="ExportWeek_Click" Margin="0,0,0,8" />
+              </WrapPanel>
+              <TextBlock x:Name="ExportWeekResult" TextWrapping="Wrap" Style="{DynamicResource TP.Secondary}" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource TP.Card}">
+            <StackPanel>
+              <TextBlock Text="Data and troubleshooting" Style="{DynamicResource TP.H2}" />
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Text="Logs are kept 14 days, with no task titles, meeting details or sign-in tokens. Export logs shows exactly what the ZIP contains before you save it." />
+              <WrapPanel>
+                <Button Content="Export logs..." Click="ExportLogs_Click" />
+                <Button Content="Open logs folder" Click="OpenLogs_Click" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- About: version and diagnostics -->
+      <ScrollViewer x:Name="AboutPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="32,24,32,40" Focusable="False">
+        <StackPanel MaxWidth="820" MinWidth="460" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+          <TextBlock Text="About" Style="{DynamicResource TP.H1}" Margin="0,0,0,16" />
+          <Border Style="{DynamicResource TP.Card}">
+            <ItemsControl ItemsSource="{Binding AboutRows}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="260" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Key}" Style="{DynamicResource TP.Label}" />
+                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{DynamicResource TP.Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <WrapPanel>
+            <Button Content="Copy diagnostics" Click="CopyDiagnostics_Click" />
+          </WrapPanel>
+          <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,8,0,0"
+                     Text="Copy diagnostics leaves out your account name and shortens the tenant and client IDs, as Export logs does." />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</Window>

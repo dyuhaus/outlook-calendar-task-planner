@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Windows app: WPF UI, tray icon, MSAL sign-in (WAM broker, Edge fallback), self-installer.
+    .NET Framework 4.8 (part of Windows), x64 only. Built on Linux with EnableWindowsTargeting.
+    The release file is this exe: it carries its dependency DLLs as embedded resources and,
+    when run from outside the install folder, installs itself and writes them as normal files
+    to %LOCALAPPDATA%\Programs\TaskPlanner (SPEC section 14). Nothing is extracted to temp.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AssemblyName>TaskPlanner</AssemblyName>
+    <RootNamespace>TaskPlanner.App</RootNamespace>
+    <StartupObject>TaskPlanner.App.Program</StartupObject>
+    <ApplicationIcon>Assets\TaskPlanner.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Identity.Client" />
+    <PackageReference Include="Microsoft.Identity.Client.Broker" />
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TaskPlanner.Core\TaskPlanner.Core.csproj" />
+    <ProjectReference Include="..\TaskPlanner.Infrastructure\TaskPlanner.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\design\themes.json" LogicalName="TaskPlanner.themes.json" />
+    <Resource Include="Assets\TaskPlanner.ico" />
+  </ItemGroup>
+
+  <!--
+    Embed the dependency DLLs and the generated .exe.config in the exe as resources named "deps/<file>", so the release
+    is one file. The installer writes them to the install folder as normal files (SPEC section 14). Nothing goes to temp.
+  -->
+  <Target Name="TpEmbedDependencies" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <_TpDependency Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+      <EmbeddedResource Include="@(_TpDependency)" LogicalName="deps/%(Filename)%(Extension)" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="@(AppConfigWithTargetPath)" LogicalName="deps/$(TargetFileName).config" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+</Project>

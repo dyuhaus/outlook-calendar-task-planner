@@ -1,0 +1,26 @@
+<Window x:Class="TaskPlanner.App.Ui.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Set up Task Planner" Width="580" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource TP.Window}" ShowInTaskbar="False">
+  <StackPanel Margin="28,24">
+    <TextBlock Text="Set up Task Planner" Style="{DynamicResource TP.H1}" Margin="0,0,0,12" />
+    <TextBlock TextWrapping="Wrap" Margin="0,0,0,16"
+               Text="Enter the two IDs from the Task Planner app registration in Microsoft Entra (its Overview page). They are identifiers, not secrets. They are stored only on this PC, in %LOCALAPPDATA%\TaskPlanner\data\settings.json." />
+
+    <TextBlock Text="Directory (tenant) ID" FontWeight="SemiBold" Margin="0,0,0,4" />
+    <TextBox x:Name="TenantBox" AutomationProperties.Name="Directory (tenant) ID" />
+    <TextBlock x:Name="TenantError" Foreground="{DynamicResource TP.Danger}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+
+    <TextBlock Text="Application (client) ID" FontWeight="SemiBold" Margin="0,16,0,4" />
+    <TextBox x:Name="ClientBox" AutomationProperties.Name="Application (client) ID" />
+    <TextBlock x:Name="ClientError" Foreground="{DynamicResource TP.Danger}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+
+    <TextBlock Style="{DynamicResource TP.Secondary}" Margin="0,16,0,20"
+               Text="Task Planner signs in with your Windows work account and asks only for access to your own calendar (Calendars.ReadWrite). This version only reads it." />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="Save and sign in" Style="{DynamicResource TP.PrimaryButton}" IsDefault="True" Click="Save_Click" />
+      <Button Content="Cancel" IsCancel="True" Margin="0,0,0,8" />
+    </StackPanel>
+  </StackPanel>
+</Window>

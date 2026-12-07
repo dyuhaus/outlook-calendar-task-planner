@@ -1,0 +1,24 @@
+Task Planner deployment tool @TOOL_VERSION@
+=====================================
+
+Makes an install package for other people's PCs from the Task Planner installed and set up for you
+on this PC. People who install from the package only sign in: the app registration's Directory
+(tenant) ID and Application (client) ID are filled in for them.
+
+1. Extract this whole ZIP into one folder.
+2. Double-click Make-TaskPlannerDeployment.cmd. Do not use "Run as administrator".
+3. It saves two files in C:\temp\TaskPlannerPackage (made if missing; your Desktop if Windows
+   will not let it make that folder):
+   - TaskPlanner-vX.Y.Z-deployment.zip: the package to hand out (or load into Intune).
+   - TaskPlanner-deployment-check-<date>.txt: send this back. No IDs, names or addresses in it.
+
+What goes into the package: the installed Task Planner exe (only if it matches a published release
+hash, byte for byte), the two IDs, the install and uninstall scripts and a README. Nothing else: not your tasks,
+backups, logs, settings, account binding or sign-in. Task Planner keeps no token file and its app
+registration has no client secret, so there is no secret to copy.
+
+Known releases: @KNOWN_LIST@
+
+Before other people can sign in, IT has to allow them in Entra: see DEPLOYMENT-TENANT-STEPS.txt.
+
+Code written by an AI model (Claude, Anthropic) under the owner's direction.

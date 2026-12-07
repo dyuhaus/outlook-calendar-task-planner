@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Every NuGet package the solution may use, in one place (CLAUDE.md "Packages").
+    Shipped with the app: MSAL, MSAL Broker, System.Text.Json (and what they pull in).
+    Build and test only: MSTest, Microsoft.NETFramework.ReferenceAssemblies.
+    All are published by Microsoft. Versions checked on nuget.org on 2026-11-18.
+  -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" />
+    <PackageVersion Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+</Project>

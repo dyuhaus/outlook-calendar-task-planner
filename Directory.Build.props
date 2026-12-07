@@ -1,0 +1,19 @@
+<Project>
+  <!-- Shared build settings. Version is bumped here for each release (SPEC section 15). -->
+  <PropertyGroup>
+    <Version>1.1.1</Version>
+    <Product>Task Planner</Product>
+    <Company>Task Planner</Company>
+    <Authors>Claude (Anthropic), for the owner</Authors>
+    <Copyright>Internal use only</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- No telemetry from the build either. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

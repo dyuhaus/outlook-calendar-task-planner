@@ -1,0 +1,20 @@
+<Window x:Class="TaskPlanner.App.Install.UninstallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Uninstall Task Planner" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
+        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}">
+  <StackPanel Margin="24">
+    <TextBlock Text="Uninstall Task Planner?" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+    <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+               Text="This removes the program, its Start menu shortcut, its startup entry and its entry in Settings › Apps. Your Outlook calendar is not changed." />
+    <CheckBox x:Name="DeleteData" Margin="0,0,0,4" Content="Also delete my data (settings, backups and logs)" />
+    <TextBlock x:Name="DataPath" TextWrapping="Wrap" Margin="24,0,0,16" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+    <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="UninstallButton" Content="Uninstall" MinWidth="96" MinHeight="32" Padding="16,4" Margin="0,0,8,0" Click="Uninstall_Click" />
+      <Button x:Name="CancelButton" Content="Cancel" MinWidth="96" MinHeight="32" Padding="16,4" IsCancel="True" IsDefault="True" Click="Cancel_Click" />
+    </StackPanel>
+  </StackPanel>
+</Window>

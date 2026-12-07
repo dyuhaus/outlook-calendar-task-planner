@@ -1,0 +1,36 @@
+Task Planner: what Entra ID needs before other people can use it
+================================================================
+
+These are steps for an Entra administrator. The package cannot and does not work around them.
+
+1. Let the people sign in to the app (required).
+   The Task Planner enterprise application has "Assignment required" = Yes, with only its first
+   user assigned (specification, section 6). Anyone else gets AADSTS50105 ("not assigned").
+   Entra admin center > Enterprise applications > the Task Planner app > Users and groups >
+   Add user/group: add the people, or better a security group for Task Planner users.
+   Keep "Assignment required" = Yes, so only that group can use it.
+
+2. Check consent covers them (usually already done).
+   If the tenant does not allow user consent, an administrator grants admin consent for the four
+   delegated permissions Calendars.ReadWrite, openid, profile and offline_access. Admin consent
+   for delegated permissions is tenant-wide ("Grant admin consent for <organization>"), so it
+   covers every assigned user. Confirm under App registrations > the app > API permissions that
+   each of the four shows "Granted for <organization>". If any shows only a per-user grant, or a
+   user sees "Need admin approval", grant admin consent again there. Nothing else is requested.
+
+3. Nothing else changes in the registration.
+   Single tenant; Mobile and desktop applications platform (public client); redirect URIs
+   ms-appx-web://Microsoft.AAD.BrokerPlugin/<client-id> and http://localhost; no client secret
+   or certificate. Conditional Access and MFA apply to each person as for any other app.
+
+4. Records and approvals (the specification is an audit document).
+   Task Planner was approved as a single-user tool. Using it for more people is a scope change:
+   record the decision and who approved it (specification, section 19), update the application
+   inventory and risk assessment, and keep the assigned group as the list of users.
+   Kill switch for everyone at once: set the enterprise app's "Enabled for users to sign in" to No,
+   or remove the group's assignment.
+
+5. Each person's own setup.
+   Each person's Task Planner records their own account on first sign-in and writes only to their
+   own calendar. It starts in Preview (writes nothing) until that person runs the write test in
+   Settings and switches booking on.

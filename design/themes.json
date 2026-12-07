@@ -1,0 +1,289 @@
+{
+  "_about": "Task Planner theme tokens, approved in the UI mockup on 2026-11-18. Every theme keeps text contrast >= 5.9:1 (WCAG AA needs 4.5:1). Default theme: Match Windows (Light or Dark from the Windows setting). Windows contrast themes override all of these.",
+  "tokens": {
+    "bg": {
+      "use": "Page background",
+      "wpfKey": "TP.Bg"
+    },
+    "surface": {
+      "use": "Cards, header, inputs",
+      "wpfKey": "TP.Surface"
+    },
+    "border": {
+      "use": "Card borders",
+      "wpfKey": "TP.Border"
+    },
+    "rule": {
+      "use": "Table rules, hour lines",
+      "wpfKey": "TP.Rule"
+    },
+    "text": {
+      "use": "Primary text",
+      "wpfKey": "TP.Text"
+    },
+    "text2": {
+      "use": "Secondary text",
+      "wpfKey": "TP.Text2"
+    },
+    "ctrl": {
+      "use": "Button borders",
+      "wpfKey": "TP.Ctrl"
+    },
+    "input": {
+      "use": "Input borders, free-time dashes",
+      "wpfKey": "TP.Input"
+    },
+    "accent": {
+      "use": "Primary buttons, links, focus",
+      "wpfKey": "TP.Accent"
+    },
+    "accenthover": {
+      "use": "Link hover",
+      "wpfKey": "TP.Accenthover"
+    },
+    "onaccent": {
+      "use": "Text on accent",
+      "wpfKey": "TP.Onaccent"
+    },
+    "tint": {
+      "use": "App task blocks, selected nav",
+      "wpfKey": "TP.Tint"
+    },
+    "tinttext": {
+      "use": "Text on task blocks",
+      "wpfKey": "TP.Tinttext"
+    },
+    "tinttext2": {
+      "use": "Secondary text on task blocks",
+      "wpfKey": "TP.Tinttext2"
+    },
+    "tintborder": {
+      "use": "Task block borders",
+      "wpfKey": "TP.Tintborder"
+    },
+    "busybg": {
+      "use": "External meetings (Busy)",
+      "wpfKey": "TP.Busybg"
+    },
+    "busytext2": {
+      "use": "Secondary text on Busy",
+      "wpfKey": "TP.Busytext2"
+    },
+    "blocked": {
+      "use": "Blocked badge text",
+      "wpfKey": "TP.Blocked"
+    },
+    "okbg": {
+      "use": "Synced badge background",
+      "wpfKey": "TP.Okbg"
+    },
+    "oktext": {
+      "use": "Synced badge text",
+      "wpfKey": "TP.Oktext"
+    },
+    "okdot": {
+      "use": "Synced dot",
+      "wpfKey": "TP.Okdot"
+    },
+    "danger": {
+      "use": "Overdue, destructive actions, Now label",
+      "wpfKey": "TP.Danger"
+    },
+    "now": {
+      "use": "Now line",
+      "wpfKey": "TP.Now"
+    },
+    "oofbg": {
+      "use": "Lunch / out of office",
+      "wpfKey": "TP.Oofbg"
+    },
+    "ooftext": {
+      "use": "Text on out of office",
+      "wpfKey": "TP.Ooftext"
+    },
+    "oofborder": {
+      "use": "Out of office border",
+      "wpfKey": "TP.Oofborder"
+    },
+    "warnbg": {
+      "use": "At-risk badge background",
+      "wpfKey": "TP.Warnbg"
+    },
+    "warntext": {
+      "use": "At-risk badge text",
+      "wpfKey": "TP.Warntext"
+    },
+    "previewbg": {
+      "use": "Recurrence preview rows",
+      "wpfKey": "TP.Previewbg"
+    },
+    "todaycol": {
+      "use": "Today column in Week",
+      "wpfKey": "TP.Todaycol"
+    },
+    "legendbusy": {
+      "use": "Legend swatch border (Busy)",
+      "wpfKey": "TP.Legendbusy"
+    },
+    "freelegend": {
+      "use": "Legend swatch border (Free)",
+      "wpfKey": "TP.Freelegend"
+    },
+    "legendtext": {
+      "use": "Legend text",
+      "wpfKey": "TP.Legendtext"
+    }
+  },
+  "themes": {
+    "light": {
+      "colorScheme": "light",
+      "bg": "#F3F3F3",
+      "surface": "#FFFFFF",
+      "border": "#E5E5E5",
+      "rule": "#EDEDED",
+      "text": "#1A1A1A",
+      "text2": "#5C5C5C",
+      "ctrl": "#D1D1D1",
+      "input": "#C7C7C7",
+      "accent": "#005FB8",
+      "accenthover": "#004C93",
+      "onaccent": "#FFFFFF",
+      "tint": "#E5F0FA",
+      "tinttext": "#003E73",
+      "tinttext2": "#3B4A5C",
+      "tintborder": "#9CC3E8",
+      "busybg": "#EBEBEB",
+      "busytext2": "#4D4D4D",
+      "blocked": "#424242",
+      "okbg": "#DFF6DD",
+      "oktext": "#0B6A0B",
+      "okdot": "#0F7B0F",
+      "danger": "#A4262C",
+      "now": "#C42B1C",
+      "oofbg": "#F3EAF8",
+      "ooftext": "#5B2A86",
+      "oofborder": "#C9B3DA",
+      "warnbg": "#FFF4CE",
+      "warntext": "#6B4500",
+      "previewbg": "#F5F8FC",
+      "todaycol": "#F7FAFD",
+      "legendbusy": "#BDBDBD",
+      "freelegend": "#A8A8A8",
+      "legendtext": "#3D3D3D"
+    },
+    "dark": {
+      "colorScheme": "dark",
+      "bg": "#1C1C1C",
+      "surface": "#272727",
+      "border": "#3A3A3A",
+      "rule": "#333333",
+      "text": "#F3F3F3",
+      "text2": "#C2C2C2",
+      "ctrl": "#4F4F4F",
+      "input": "#5C5C5C",
+      "accent": "#60CDFF",
+      "accenthover": "#99DEFF",
+      "onaccent": "#0A0A0A",
+      "tint": "#1D3A52",
+      "tinttext": "#D6EEFF",
+      "tinttext2": "#AFCBE2",
+      "tintborder": "#2F6690",
+      "busybg": "#363636",
+      "busytext2": "#C9C9C9",
+      "blocked": "#DADADA",
+      "okbg": "#1F3B22",
+      "oktext": "#A6E3A1",
+      "okdot": "#6CCB5F",
+      "danger": "#FF99A4",
+      "now": "#FF6B6B",
+      "oofbg": "#3A2A4A",
+      "ooftext": "#E4CCF7",
+      "oofborder": "#65488A",
+      "warnbg": "#463A12",
+      "warntext": "#FCE47A",
+      "previewbg": "#22303D",
+      "todaycol": "#222A33",
+      "legendbusy": "#5A5A5A",
+      "freelegend": "#6E6E6E",
+      "legendtext": "#DADADA"
+    },
+    "midnight": {
+      "colorScheme": "dark",
+      "bg": "#0D1420",
+      "surface": "#152030",
+      "border": "#26364D",
+      "rule": "#1E2B3E",
+      "text": "#E7EEF8",
+      "text2": "#A9B7CB",
+      "ctrl": "#33455F",
+      "input": "#3E5372",
+      "accent": "#82AAFF",
+      "accenthover": "#B0CAFF",
+      "onaccent": "#0A1220",
+      "tint": "#1C2E4C",
+      "tinttext": "#D7E3FF",
+      "tinttext2": "#AEC0E0",
+      "tintborder": "#3A5A94",
+      "busybg": "#22314A",
+      "busytext2": "#B8C4D6",
+      "blocked": "#CCD6E4",
+      "okbg": "#163424",
+      "oktext": "#93E3AE",
+      "okdot": "#4ADE80",
+      "danger": "#FF9EA6",
+      "now": "#FF7A85",
+      "oofbg": "#2C2147",
+      "ooftext": "#DCCBFF",
+      "oofborder": "#54418A",
+      "warnbg": "#3A3014",
+      "warntext": "#F6D474",
+      "previewbg": "#1A2942",
+      "todaycol": "#17233A",
+      "legendbusy": "#3E5372",
+      "freelegend": "#4E6587",
+      "legendtext": "#CCD6E4"
+    },
+    "warm": {
+      "colorScheme": "light",
+      "bg": "#F3EEE5",
+      "surface": "#FFFCF6",
+      "border": "#E4DACA",
+      "rule": "#ECE3D5",
+      "text": "#2A2118",
+      "text2": "#665645",
+      "ctrl": "#D3C6B1",
+      "input": "#C4B59C",
+      "accent": "#8F4A17",
+      "accenthover": "#6F3811",
+      "onaccent": "#FFFFFF",
+      "tint": "#F5E5D3",
+      "tinttext": "#5A2C0C",
+      "tinttext2": "#654632",
+      "tintborder": "#DDB58E",
+      "busybg": "#EAE1D2",
+      "busytext2": "#55473A",
+      "blocked": "#45392D",
+      "okbg": "#E1EFD8",
+      "oktext": "#2D5A1C",
+      "okdot": "#4C8A2E",
+      "danger": "#9E2518",
+      "now": "#B23A1C",
+      "oofbg": "#EEE3EF",
+      "ooftext": "#5A2A6C",
+      "oofborder": "#CBB2D4",
+      "warnbg": "#FAEDC6",
+      "warntext": "#634000",
+      "previewbg": "#F8EFE3",
+      "todaycol": "#FAF3EA",
+      "legendbusy": "#CABBA3",
+      "freelegend": "#B3A38A",
+      "legendtext": "#45392D"
+    }
+  },
+  "minTextContrast": {
+    "light": 5.96,
+    "dark": 7.0,
+    "midnight": 7.14,
+    "warm": 6.09
+  }
+}

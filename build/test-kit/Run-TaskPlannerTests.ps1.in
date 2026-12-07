@@ -1,0 +1,197 @@
+<#
+  Task Planner v@VERSION@: automated test run for the work PC (owner's standard of 2026-12-07: no manual steps).
+
+  Run it from the extracted test kit by double-clicking Run-TaskPlannerTests.cmd, as yourself (not "Run as administrator").
+  It:
+    1. checks the installer's SHA-256 against the hash built into this script (check 1);
+    2. installs or updates Task Planner without its window, if this version is not installed yet (check 2);
+    3. runs the app's own test run (TaskPlanner.exe --self-test), which works through the gate checklist with the same
+       code as the buttons, every write through the safety gate; it writes only the app's own private events with no
+       attendees and removes them again (checks 4 to 22, B1, B2, R1 to R5, and the read diagnostic);
+    4. starts Task Planner again in the background;
+    5. writes one results ZIP to your Desktop, with no task or meeting title, address, token or ID in it.
+  Send that ZIP back. Nothing is uploaded by this script.
+
+  Code written by an AI model (Claude, Anthropic) under the owner's direction.
+#>
+[CmdletBinding()]
+param(
+    [string]$KitFolder = '',
+    [string]$ResultsFolder = ''
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+trap {
+    Write-Host "Task Planner test run stopped at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Send a screenshot of this window back.' -ForegroundColor Red
+    exit 3
+}
+
+# Folders can come back empty on managed PCs (redirected or OneDrive Desktop, empty $PSScriptRoot in Windows PowerShell),
+# so each one has fallbacks and is checked before use.
+function First-Folder([string[]]$Candidates) {
+    foreach ($c in $Candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($c)) {
+            try { if (Test-Path -LiteralPath $c -PathType Container) { return $c } } catch { }
+        }
+    }
+    return ''
+}
+$scriptPath = ''
+try { $scriptPath = $MyInvocation.MyCommand.Path } catch { }
+$KitFolder = First-Folder @($KitFolder, $PSScriptRoot, $(if ($scriptPath) { Split-Path -Parent $scriptPath } else { '' }), (Get-Location).Path)
+$desktop = ''
+try { $desktop = [Environment]::GetFolderPath('Desktop') } catch { }
+$userDesktop = $(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'Desktop' } else { '' })
+$oneDriveDesktop = $(if ($env:OneDrive) { Join-Path $env:OneDrive 'Desktop' } else { '' })
+$ResultsFolder = First-Folder @($ResultsFolder, $desktop, $oneDriveDesktop, $userDesktop, $KitFolder)
+$tempRoot = First-Folder @($env:TEMP, $env:TMP, [IO.Path]::GetTempPath(), $KitFolder)
+$localAppData = First-Folder @($env:LOCALAPPDATA, [Environment]::GetFolderPath('LocalApplicationData'))
+if (-not $KitFolder -or -not $ResultsFolder -or -not $tempRoot -or -not $localAppData) {
+    Write-Host "Task Planner test run cannot start: a Windows folder could not be found (kit='$KitFolder', results='$ResultsFolder', temp='$tempRoot', local app data set=$([bool]$localAppData))." -ForegroundColor Red
+    Write-Host 'Send a screenshot of this window back.' -ForegroundColor Red
+    exit 5
+}
+
+$Version = '@VERSION@'
+$ExpectedSha256 = '@SHA256@'
+$ExeName = "TaskPlanner-v$Version.exe"
+$InstalledExe = Join-Path $localAppData 'Programs\TaskPlanner\TaskPlanner.exe'
+$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskPlanner'
+$Stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+$Work = Join-Path $tempRoot "TaskPlanner-test-$Stamp"
+$ZipPath = Join-Path $ResultsFolder "TaskPlanner-test-results-v$Version-$Stamp.zip"
+$Lines = New-Object System.Collections.Generic.List[string]
+$Started = Get-Date
+
+function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
+
+# Results never carry the Windows user name or the PC's name.
+function Clean([string]$Text) {
+    if ($null -eq $Text) { return '' }
+    $t = $Text
+    foreach ($v in @($env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $env:TEMP)) { if ($v) { $t = $t.Replace($v, '%USERPROFILE%') } }
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ($v -and $v.Length -ge 3) { $t = [regex]::Replace($t, [regex]::Escape($v), '[redacted]', 'IgnoreCase') } }
+    return $t
+}
+
+function Result([string]$Id, [string]$Name, [string]$Result, [string]$Detail) {
+    $line = ('{0,-8} {1,-4} {2}' -f $Result.ToUpperInvariant(), $Id, $Name)
+    if ($Detail) { $line += "`n              " + (Clean $Detail) }
+    $Lines.Add($line)
+    $color = switch ($Result) { 'Passed' { 'Green' } 'Failed' { 'Red' } 'Blocked' { 'Yellow' } default { 'Gray' } }
+    Say ("  {0}: {1} - {2}" -f $Id, $Name, $Result) $color
+}
+
+function Finish([int]$Code) {
+    New-Item -ItemType Directory -Force -Path $Work | Out-Null
+    $header = @(
+        'Task Planner automated test run: PowerShell part',
+        "Kit version: $Version",
+        ('Started: {0:yyyy-MM-dd HH:mm} ({1})' -f $Started, [TimeZoneInfo]::Local.Id),
+        ('Windows: {0}; PowerShell {1}; 64-bit: {2}' -f [Environment]::OSVersion.Version, $PSVersionTable.PSVersion, [Environment]::Is64BitOperatingSystem),
+        '')
+    $text = ($header + $Lines) -join "`n"
+    $app = Join-Path $Work 'app\app-results.txt'
+    if (Test-Path $app) { $text += "`n`n" + (Get-Content -Raw -Encoding UTF8 $app) }
+    else { $text += "`n`nThe app's own test run left no results (see the exit code above)." }
+    $text = Clean $text
+    [IO.File]::WriteAllText((Join-Path $Work 'results.txt'), $text, (New-Object Text.UTF8Encoding $false))
+
+    foreach ($f in @('app\app-results.tsv', 'app\app-log-excerpt.txt')) {
+        $p = Join-Path $Work $f
+        if (Test-Path $p) { [IO.File]::WriteAllText($p, (Clean (Get-Content -Raw -Encoding UTF8 $p)), (New-Object Text.UTF8Encoding $false)) }
+    }
+    $appResults = Join-Path $Work 'app\app-results.txt'
+    if (Test-Path $appResults) { Remove-Item $appResults } # already inside results.txt
+
+    # Last check before anything leaves this folder: no address or token in any file.
+    $leaks = @(Get-ChildItem -Recurse -File $Work | Select-String -Pattern '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}', 'eyJ[A-Za-z0-9_-]{8,}' -List)
+    if ($leaks.Count -gt 0) {
+        foreach ($l in $leaks) { Remove-Item $l.Path }
+        Add-Content -Encoding UTF8 (Join-Path $Work 'results.txt') "`nPrivacy check: $($leaks.Count) file(s) held an address or token and were left out."
+    }
+
+    if (Test-Path $ZipPath) { Remove-Item $ZipPath }
+    Compress-Archive -Path (Join-Path $Work '*') -DestinationPath $ZipPath
+    Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
+
+    Say ''
+    Say "Results: $ZipPath" 'Cyan'
+    Say 'Send this ZIP back. It holds no task or meeting titles, addresses, tokens or IDs.' 'Cyan'
+    try { Start-Process explorer.exe "/select,`"$ZipPath`"" } catch { }
+    exit $Code
+}
+
+Say "Task Planner v$Version automated test run" 'Cyan'
+Say 'Please leave the PC alone for a few minutes. Outlook may show the test events come and go: that is expected.'
+Say ''
+
+# Run as yourself: an administrator window looks in another account's folders.
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Result 'P0' 'Run as yourself, not as administrator' 'Failed' 'This window runs as administrator. Close it and double-click Run-TaskPlannerTests.cmd instead.'
+    Finish 5
+}
+
+# ---- Check 1: installer hash
+$exe = Join-Path $KitFolder $ExeName
+if (-not (Test-Path $exe)) {
+    Result '1' 'Installer hash' 'Failed' "$ExeName is not next to this script. Extract the whole kit ZIP into one folder first."
+    Finish 5
+}
+Unblock-File -Path $exe -ErrorAction SilentlyContinue
+$hash = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash.ToLowerInvariant()
+if ($hash -ne $ExpectedSha256) {
+    Result '1' 'Installer hash' 'Failed' "SHA-256 $hash does not match the release hash $ExpectedSha256. Nothing was installed."
+    Finish 5
+}
+Result '1' 'Installer hash matches the release' 'Passed' "SHA-256 $hash"
+
+# ---- Check 2: install or update, without the window
+$installed = $null
+try { $installed = (Get-ItemProperty -Path $UninstallKey -ErrorAction Stop).DisplayVersion } catch { }
+$updateSince = [DateTime]::UtcNow.AddSeconds(-5).ToString('yyyy-MM-ddTHH:mm:ssZ')
+if ($installed -eq $Version -and (Test-Path $InstalledExe)) {
+    Result '2' 'Install or update' 'Passed' "v$Version was already installed; nothing to do"
+} else {
+    Say "Installing v$Version (installed now: $(if ($installed) { "v$installed" } else { 'none' }))..."
+    $p = Start-Process -FilePath $exe -ArgumentList '--install-quiet' -PassThru -Wait
+    $now = $null
+    try { $now = (Get-ItemProperty -Path $UninstallKey -ErrorAction Stop).DisplayVersion } catch { }
+    if ($p.ExitCode -ne 0 -or $now -ne $Version) {
+        $why = switch ($p.ExitCode) { 10 { 'Task Planner did not exit when asked' } 11 { 'the installed app could not finish the install' } 12 { 'the install did not finish in 2 minutes' } 13 { 'the program files could not be written' } default { "exit code $($p.ExitCode)" } }
+        Result '2' 'Install or update' 'Failed' "from $(if ($installed) { "v$installed" } else { 'none' }): $why; Settings > Apps now shows $(if ($now) { "v$now" } else { 'nothing' })"
+        Finish 5
+    }
+    Result '2' 'Install or update without the window' 'Passed' "from $(if ($installed) { "v$installed" } else { 'none' }) to v$now"
+}
+
+# ---- Checks 4 to 22, B1, B2, read diagnostic: the app's own test run
+New-Item -ItemType Directory -Force -Path (Join-Path $Work 'app') | Out-Null
+Say 'Running the checks (usually 3 to 10 minutes)...'
+$selfTestArgs = @('--self-test', "`"--out=$(Join-Path $Work 'app')`"", "--expect-version=$Version", "--update-since=$updateSince")
+$run = Start-Process -FilePath $InstalledExe -ArgumentList $selfTestArgs -PassThru
+$null = $run.Handle # Windows PowerShell 5.1 reports no exit code unless the handle is opened while the process runs
+$limit = (Get-Date).AddMinutes(30)
+while (-not $run.HasExited) {
+    if ((Get-Date) -gt $limit) {
+        try { $run.Kill() } catch { }
+        Result 'T' 'App test run' 'Failed' 'still running after 30 minutes and was stopped. Open Task Planner, check Settings, and delete any "Task Planner self-test" task.'
+        break
+    }
+    Start-Sleep -Seconds 5
+    Write-Host -NoNewline '.'
+}
+Write-Host ''
+if ($run.HasExited) {
+    $meaning = switch ($run.ExitCode) { 0 { 'all automated checks passed' } 1 { 'a check failed' } 2 { 'incomplete: some checks could not run' } 3 { 'the test run stopped with an error' } 4 { 'another Task Planner did not exit' } default { "exit code $($run.ExitCode)" } }
+    $res = if ($run.ExitCode -eq 0) { 'Passed' } elseif ($run.ExitCode -eq 2) { 'Blocked' } else { 'Failed' }
+    Result 'T' 'App test run' $res ("{0}, in {1:N0} minutes" -f $meaning, ((Get-Date) - $Started).TotalMinutes)
+}
+
+# ---- Back to normal: Task Planner in the background, as at sign-in
+try { Start-Process -FilePath $InstalledExe -ArgumentList '--background' | Out-Null; Say 'Task Planner started again in the background.' } catch { }
+
+Finish ($(if ($run.HasExited) { $run.ExitCode } else { 3 }))

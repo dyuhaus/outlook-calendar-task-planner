@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on Linux in the development workspace: Core and Infrastructure, against simulated Graph and temp folders. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TaskPlanner.Core\TaskPlanner.Core.csproj" />
+    <ProjectReference Include="..\..\src\TaskPlanner.Infrastructure\TaskPlanner.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\design\themes.json" Link="TestData\themes.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Graph client (HttpClient only), JSON store, logging and log export.
+    netstandard2.0 so the same code runs in the app (net48) and in the Linux test run.
+    No Windows APIs here: sign-in (MSAL/WAM), UI, registry and installer live in TaskPlanner.App.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>TaskPlanner.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TaskPlanner.Core\TaskPlanner.Core.csproj" />
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TaskPlanner.Core.Tests" />
+  </ItemGroup>
+</Project>
