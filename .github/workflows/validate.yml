@@ -19,8 +19,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Restore from the committed lock files
+        run: |
+          dotnet restore tests/TaskPlanner.Core.Tests --locked-mode
+          dotnet restore src/TaskPlanner.App --locked-mode
       - name: Run the tests (simulated Graph, no sign-in)
-        run: dotnet test tests/TaskPlanner.Core.Tests --locked-mode -c Release
+        run: dotnet test tests/TaskPlanner.Core.Tests -c Release --no-restore
       - name: Build the Windows app (cross-compiled)
-        run: dotnet build src/TaskPlanner.App -c Release --locked-mode
+        run: dotnet build src/TaskPlanner.App -c Release --no-restore
       # No artifacts are uploaded.
